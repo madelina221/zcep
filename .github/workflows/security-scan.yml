@@ -37,7 +37,7 @@ jobs:
           npm audit --audit-level=high 2>&1 | tee npm-audit.txt || true
 
       - name: Upload Audit Reports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: security-audit-reports
           path: |
