@@ -20,7 +20,7 @@ RUN dotnet publish ZCEP.Api/ZCEP.Api.csproj -c Release -o /app/publish --no-rest
 # ---------------------------------------
 # Stage 2: Runtime (Production Ready)
 # ---------------------------------------
-FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
 # Healthcheck için curl kurulumu (Minimal kurulum)
