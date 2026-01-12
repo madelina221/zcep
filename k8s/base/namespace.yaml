@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: zcep
+  labels:
+    app.kubernetes.io/name: zcep
+    app.kubernetes.io/part-of: zcep-platform
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: zcep-config
+  namespace: zcep
+data:
+  ASPNETCORE_ENVIRONMENT: "Production"
+  JWT__Issuer: "Z-CEP"
+  JWT__Audience: "Z-CEP-API"
+  JWT__AccessTokenExpirationMinutes: "60"
+  JWT__RefreshTokenExpirationDays: "7"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: zcep-frontend-config
+  namespace: zcep
+data:
+  NEXT_PUBLIC_API_URL: "https://api.zcep.zorlu.com/api"

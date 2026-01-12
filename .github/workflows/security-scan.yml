@@ -1,0 +1,67 @@
+name: Security Scan
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'  # Every Monday at 6 AM
+  workflow_dispatch:
+
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: .NET Vulnerability Scan
+        run: |
+          cd src
+          dotnet list package --vulnerable --include-transitive 2>&1 | tee dotnet-audit.txt
+          if grep -q "has the following vulnerable packages" dotnet-audit.txt; then
+            echo "::warning::Vulnerable NuGet packages detected"
+          fi
+
+      - name: npm Audit
+        run: |
+          cd web
+          npm audit --audit-level=high 2>&1 | tee npm-audit.txt || true
+
+      - name: Upload Audit Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-audit-reports
+          path: |
+            src/dotnet-audit.txt
+            web/npm-audit.txt
+
+  codeql-analysis:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+    
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: csharp, javascript
+
+      - name: Build Backend
+        run: |
+          cd src
+          dotnet build --configuration Release
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3

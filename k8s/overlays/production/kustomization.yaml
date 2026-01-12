@@ -1,0 +1,42 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: zcep
+
+resources:
+  - ../../base
+
+namePrefix: prod-
+
+patches:
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+    target:
+      kind: Deployment
+      name: zcep-api
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+    target:
+      kind: Deployment
+      name: zcep-web
+
+images:
+  - name: registry.zorlu.com/zcep-api
+    newTag: v1.0.0
+  - name: registry.zorlu.com/zcep-web
+    newTag: v1.0.0
+
+configMapGenerator:
+  - name: zcep-config
+    behavior: merge
+    literals:
+      - ASPNETCORE_ENVIRONMENT=Production
+
+  - name: zcep-frontend-config
+    behavior: merge
+    literals:
+      - NEXT_PUBLIC_API_URL=https://api.zcep.zorlu.com/api

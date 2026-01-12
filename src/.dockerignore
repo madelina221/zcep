@@ -1,0 +1,25 @@
+# Build outputs
+**/bin
+**/obj
+**/out
+
+# NuGet
+**/*.nupkg
+
+# User files
+**/*.user
+**/*.suo
+
+# IDE
+.idea
+.vscode
+*.swp
+
+# Git
+.git
+.gitignore
+
+# Misc
+**/*.md
+**/Dockerfile
+docker-compose*.yml

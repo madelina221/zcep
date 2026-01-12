@@ -1,0 +1,151 @@
+# Z-CEP Docker Compose - Development
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: zcep-postgres
+    environment:
+      POSTGRES_DB: zcep_dev
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../schemas/database/z-cep-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for caching and queues
+  redis:
+    image: redis:7-alpine
+    container_name: zcep-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Z-CEP API
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zcep-api
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=zcep_dev;Username=postgres;Password=postgres
+      - OpenVAS__GvmHost=gvmd
+      - OpenVAS__GvmPort=9390
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:5000/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Nmap Scanner (Sprint 1)
+  nmap:
+    image: instrumentisto/nmap:latest
+    container_name: zcep-nmap
+    volumes:
+      - nmap-results:/results
+    entrypoint: [ "tail", "-f", "/dev/null" ]
+
+  # OWASP ZAP (Sprint 3)
+  zap:
+    image: zaproxy/zap-stable:latest
+    container_name: zcep-zap
+    ports:
+      - "8080:8080"
+    volumes:
+      - zap-data:/zap/wrk
+    command: zap.sh -daemon -host 0.0.0.0 -port 8080 -config api.disablekey=true -config api.addrs.addr.name=.* -config api.addrs.addr.regex=true
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # OpenVAS/Greenbone Stack (Sprint 2)
+  openvas-redis:
+    image: redis:7-alpine
+    container_name: zcep-openvas-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - openvas-redis-data:/data
+    networks:
+      - openvas-network
+
+  openvas-pg:
+    image: postgres:16-alpine
+    container_name: zcep-openvas-pg
+    environment:
+      POSTGRES_DB: gvmd
+      POSTGRES_USER: gvmd
+      POSTGRES_PASSWORD: gvmd
+    volumes:
+      - openvas-pg-data:/var/lib/postgresql/data
+    networks:
+      - openvas-network
+
+  gvmd:
+    image: greenbone/gvmd:stable
+    container_name: zcep-gvmd
+    environment:
+      - GVMD_POSTGRESQL_HOST=openvas-pg
+      - GVMD_POSTGRESQL_USER=gvmd
+      - GVMD_POSTGRESQL_PASSWORD=gvmd
+      - GVMD_POSTGRESQL_DB=gvmd
+    depends_on:
+      - openvas-redis
+      - openvas-pg
+      - openvas-scanner
+    volumes:
+      - gvmd-data:/var/lib/gvm
+    ports:
+      - "9390:9390"
+    networks:
+      - openvas-network
+      - default
+
+  openvas-scanner:
+    image: greenbone/openvas-scanner:stable
+    container_name: zcep-openvas-scanner
+    volumes:
+      - openvas-data:/var/lib/openvas
+    networks:
+      - openvas-network
+
+volumes:
+  postgres-data:
+  redis-data:
+  nmap-results:
+  zap-data:
+  openvas-redis-data:
+  openvas-pg-data:
+  gvmd-data:
+  openvas-data:
+
+
+networks:
+  default:
+    name: zcep-network
+  openvas-network:
+    driver: bridge

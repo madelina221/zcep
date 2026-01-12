@@ -1,0 +1,42 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: zcep-staging
+
+resources:
+  - ../../base
+
+namePrefix: staging-
+
+patches:
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+    target:
+      kind: Deployment
+      name: zcep-api
+  - patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+    target:
+      kind: Deployment
+      name: zcep-web
+
+images:
+  - name: registry.zorlu.com/zcep-api
+    newTag: develop
+  - name: registry.zorlu.com/zcep-web
+    newTag: develop
+
+configMapGenerator:
+  - name: zcep-config
+    behavior: merge
+    literals:
+      - ASPNETCORE_ENVIRONMENT=Staging
+
+  - name: zcep-frontend-config
+    behavior: merge
+    literals:
+      - NEXT_PUBLIC_API_URL=https://staging-api.zcep.zorlu.com/api
